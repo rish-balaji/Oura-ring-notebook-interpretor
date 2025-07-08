@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+openai
+python-multipart 
+openai-whisper
+ffmpeg-python 
+pdfplumber 

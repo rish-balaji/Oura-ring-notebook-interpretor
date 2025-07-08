@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Notebook</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; background: #f9f9f9; }
+    h1 { text-align: center; }
+    .preview { margin-top: 24px; }
+    .summary, .qa { margin-top: 32px; }
+    input[type="file"] { margin-bottom: 8px; }
+    button { padding: 8px 16px; margin-left: 8px; }
+    img, video, embed { max-width: 100%; max-height: 300px; border-radius: 8px; }
+    .answer { margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>AI Notebook</h1>
+  <input id="fileInput" type="file" accept=".txt,.pdf,.mp4,.mov,.jpg,.jpeg,.png,.gif,.bmp,.webp">
+  <button id="uploadBtn">Upload & Summarize</button>
+
+  <div class="preview" id="preview"></div>
+  <div class="summary" id="summary"></div>
+  <div class="qa" id="qa" style="display:none;">
+    <h2>Ask a Question</h2>
+    <input id="questionInput" type="text" placeholder="Type your question..." style="width:80%;padding:8px;">
+    <button id="askBtn">Ask</button>
+    <div class="answer" id="answer"></div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const previewDiv = document.getElementById('preview');
+    const summaryDiv = document.getElementById('summary');
+    const qaDiv = document.getElementById('qa');
+    const questionInput = document.getElementById('questionInput');
+    const askBtn = document.getElementById('askBtn');
+    const answerDiv = document.getElementById('answer');
+
+    let selectedFile = null;
+    let fileUrl = null;
+
+    fileInput.addEventListener('change', function(e) {
+      previewDiv.innerHTML = '';
+      summaryDiv.innerHTML = '';
+      answerDiv.innerHTML = '';
+      qaDiv.style.display = 'none';
+      if (fileUrl) {
+        URL.revokeObjectURL(fileUrl);
+        fileUrl = null;
+      }
+      if (e.target.files && e.target.files[0]) {
+        selectedFile = e.target.files[0];
+        const ext = selectedFile.name.split('.').pop().toLowerCase();
+        fileUrl = URL.createObjectURL(selectedFile);
+        if (["jpg","jpeg","png","gif","bmp","webp"].includes(ext)) {
+          previewDiv.innerHTML = `<h2>Preview</h2><img src="${fileUrl}" alt="preview">`;
+        } else if (["mp4","mov","webm","ogg","avi","mkv"].includes(ext)) {
+          previewDiv.innerHTML = `<h2>Preview</h2><video src="${fileUrl}" controls></video>`;
+        } else if (ext === "pdf") {
+          previewDiv.innerHTML = `<h2>Preview</h2><div>PDF selected: ${selectedFile.name}</div><embed src="${fileUrl}" type="application/pdf" />`;
+        } else {
+          previewDiv.innerHTML = `<h2>Preview</h2><p>No preview available for this file type.</p>`;
+        }
+      } else {
+        selectedFile = null;
+      }
+    });
+
+    uploadBtn.addEventListener('click', function() {
+      if (!selectedFile) return;
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = 'Uploading...';
+      summaryDiv.innerHTML = '';
+      answerDiv.innerHTML = '';
+      qaDiv.style.display = 'none';
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      fetch('http://localhost:8000/upload', {
+        method: 'POST',
+        body: formData
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.summary) {
+          summaryDiv.innerHTML = `<h2>Summary</h2><p>${data.summary}</p>`;
+          qaDiv.style.display = '';
+        } else if (data.error) {
+          summaryDiv.innerHTML = `<p style='color:red;'>${data.error}</p>`;
+        }
+      })
+      .catch(() => {
+        summaryDiv.innerHTML = `<p style='color:red;'>Upload failed.</p>`;
+      })
+      .finally(() => {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = 'Upload & Summarize';
+      });
+    });
+
+    askBtn.addEventListener('click', function() {
+      const question = questionInput.value.trim();
+      if (!question) return;
+      askBtn.disabled = true;
+      askBtn.textContent = 'Thinking...';
+      answerDiv.innerHTML = '';
+      fetch('http://localhost:8000/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.answer) {
+          answerDiv.innerHTML = `<strong>Answer:</strong><p>${data.answer}</p>`;
+        } else {
+          answerDiv.innerHTML = `<p style='color:red;'>No answer received.</p>`;
+        }
+      })
+      .catch(() => {
+        answerDiv.innerHTML = `<p style='color:red;'>Failed to get answer.</p>`;
+      })
+      .finally(() => {
+        askBtn.disabled = false;
+        askBtn.textContent = 'Ask';
+      });
+    });
+  </script>
+</body>
+</html> 
