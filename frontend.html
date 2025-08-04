@@ -3,129 +3,148 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Notebook</title>
+  <title>AI Notebook Minimal Frontend</title>
   <style>
-    body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; background: #f9f9f9; }
-    h1 { text-align: center; }
+    body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; }
+    h1 { margin-bottom: 16px; }
     .preview { margin-top: 24px; }
-    .summary, .qa { margin-top: 32px; }
-    input[type="file"] { margin-bottom: 8px; }
-    button { padding: 8px 16px; margin-left: 8px; }
-    img, video, embed { max-width: 100%; max-height: 300px; border-radius: 8px; }
+    .summary, .qa-section { margin-top: 24px; }
     .answer { margin-top: 16px; }
+    .method-select { margin-bottom: 12px; }
   </style>
 </head>
 <body>
-  <h1>AI Notebook</h1>
+  <h1>AI Notebook (Minimal)</h1>
   <input id="fileInput" type="file" accept=".txt,.pdf,.mp4,.mov,.jpg,.jpeg,.png,.gif,.bmp,.webp">
   <button id="uploadBtn">Upload & Summarize</button>
-
   <div class="preview" id="preview"></div>
   <div class="summary" id="summary"></div>
-  <div class="qa" id="qa" style="display:none;">
-    <h2>Ask a Question</h2>
+  <div class="qa-section" id="qaSection" style="display:none;">
+    <div class="method-select">
+      <label><input type="radio" name="qa-method" value="ai" checked> AI-powered</label>
+      <label style="margin-left:16px;"><input type="radio" name="qa-method" value="keyword"> Keyword-based</label>
+    </div>
     <input id="questionInput" type="text" placeholder="Type your question..." style="width:80%;padding:8px;">
     <button id="askBtn">Ask</button>
     <div class="answer" id="answer"></div>
   </div>
 
+  <!-- Oura Sleep Data Section -->
+  <div class="summary" id="ouraSleepSection" style="margin-top:40px;">
+    <h2>Oura Sleep Data</h2>
+    <button id="refreshOuraBtn">Refresh Sleep Data</button>
+    <div id="ouraSleepData"></div>
+    <div style="margin-top:16px;">
+      <input id="ouraQuestionInput" type="text" placeholder="Ask about your sleep..." style="width:80%;padding:8px;">
+      <button id="ouraAskBtn">Ask</button>
+    </div>
+    <div class="answer" id="ouraAnswer"></div>
+  </div>
   <script>
     const fileInput = document.getElementById('fileInput');
     const uploadBtn = document.getElementById('uploadBtn');
     const previewDiv = document.getElementById('preview');
     const summaryDiv = document.getElementById('summary');
-    const qaDiv = document.getElementById('qa');
+    const qaSection = document.getElementById('qaSection');
     const questionInput = document.getElementById('questionInput');
     const askBtn = document.getElementById('askBtn');
     const answerDiv = document.getElementById('answer');
-
     let selectedFile = null;
     let fileUrl = null;
 
-    fileInput.addEventListener('change', function(e) {
-      previewDiv.innerHTML = '';
-      summaryDiv.innerHTML = '';
-      answerDiv.innerHTML = '';
-      qaDiv.style.display = 'none';
-      if (fileUrl) {
-        URL.revokeObjectURL(fileUrl);
-        fileUrl = null;
-      }
+    fileInput.addEventListener('change', e => {
       if (e.target.files && e.target.files[0]) {
         selectedFile = e.target.files[0];
-        const ext = selectedFile.name.split('.').pop().toLowerCase();
+        if (fileUrl) URL.revokeObjectURL(fileUrl);
         fileUrl = URL.createObjectURL(selectedFile);
+        previewDiv.innerHTML = '';
+        const ext = selectedFile.name.split('.').pop().toLowerCase();
         if (["jpg","jpeg","png","gif","bmp","webp"].includes(ext)) {
-          previewDiv.innerHTML = `<h2>Preview</h2><img src="${fileUrl}" alt="preview">`;
+          previewDiv.innerHTML = `<img src="${fileUrl}" alt="preview" style="max-width:100%;max-height:300px;border-radius:8px;">`;
         } else if (["mp4","mov","webm","ogg","avi","mkv"].includes(ext)) {
-          previewDiv.innerHTML = `<h2>Preview</h2><video src="${fileUrl}" controls></video>`;
-        } else if (ext === "pdf") {
-          previewDiv.innerHTML = `<h2>Preview</h2><div>PDF selected: ${selectedFile.name}</div><embed src="${fileUrl}" type="application/pdf" />`;
+          previewDiv.innerHTML = `<video src="${fileUrl}" controls style="max-width:100%;max-height:300px;border-radius:8px;"></video>`;
         } else {
-          previewDiv.innerHTML = `<h2>Preview</h2><p>No preview available for this file type.</p>`;
+          previewDiv.innerHTML = '<p>No preview available for this file type.</p>';
         }
-      } else {
-        selectedFile = null;
+        summaryDiv.innerHTML = '';
+        answerDiv.innerHTML = '';
+        qaSection.style.display = 'none';
       }
     });
 
-    uploadBtn.addEventListener('click', function() {
+    uploadBtn.addEventListener('click', async () => {
       if (!selectedFile) return;
       uploadBtn.disabled = true;
-      uploadBtn.textContent = 'Uploading...';
-      summaryDiv.innerHTML = '';
-      answerDiv.innerHTML = '';
-      qaDiv.style.display = 'none';
+      summaryDiv.innerHTML = 'Uploading and summarizing...';
       const formData = new FormData();
       formData.append('file', selectedFile);
-      fetch('http://localhost:8000/upload', {
+      const res = await fetch('http://localhost:8000/upload', {
         method: 'POST',
         body: formData
-      })
-      .then(res => res.json())
-      .then(data => {
-        if (data.summary) {
-          summaryDiv.innerHTML = `<h2>Summary</h2><p>${data.summary}</p>`;
-          qaDiv.style.display = '';
-        } else if (data.error) {
-          summaryDiv.innerHTML = `<p style='color:red;'>${data.error}</p>`;
-        }
-      })
-      .catch(() => {
-        summaryDiv.innerHTML = `<p style='color:red;'>Upload failed.</p>`;
-      })
-      .finally(() => {
-        uploadBtn.disabled = false;
-        uploadBtn.textContent = 'Upload & Summarize';
       });
+      const data = await res.json();
+      summaryDiv.innerHTML = `<h2>Summary</h2><p>${data.summary || 'No summary available.'}</p>`;
+      qaSection.style.display = 'block';
+      answerDiv.innerHTML = '';
+      uploadBtn.disabled = false;
     });
 
-    askBtn.addEventListener('click', function() {
+    askBtn.addEventListener('click', async () => {
       const question = questionInput.value.trim();
       if (!question) return;
       askBtn.disabled = true;
-      askBtn.textContent = 'Thinking...';
-      answerDiv.innerHTML = '';
-      fetch('http://localhost:8000/ask', {
+      answerDiv.innerHTML = 'Thinking...';
+      const method = document.querySelector('input[name="qa-method"]:checked').value;
+      const res = await fetch('http://localhost:8000/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, method })
+      });
+      const data = await res.json();
+      answerDiv.innerHTML = `<strong>Answer (${data.method === 'keyword' ? 'Keyword-based' : 'AI-powered'}):</strong><br><p>${data.answer}</p>`;
+      askBtn.disabled = false;
+    });
+
+    // --- Oura Sleep Data Logic ---
+    const ouraSleepDataDiv = document.getElementById('ouraSleepData');
+    const refreshOuraBtn = document.getElementById('refreshOuraBtn');
+    const ouraQuestionInput = document.getElementById('ouraQuestionInput');
+    const ouraAskBtn = document.getElementById('ouraAskBtn');
+    const ouraAnswerDiv = document.getElementById('ouraAnswer');
+
+    async function fetchOuraSleepData() {
+      ouraSleepDataDiv.innerHTML = 'Loading...';
+      const res = await fetch('http://localhost:8000/oura/sleep');
+      const data = await res.json();
+      if (data.error) {
+        ouraSleepDataDiv.innerHTML = `<span style='color:red;'>${data.error}</span>`;
+        return;
+      }
+      let html = '<ul>';
+      for (const [key, value] of Object.entries(data)) {
+        if (key === 'sleep_5min_stages' || key === 'sleep_5min_stages_timestamp') continue;
+        html += `<li><strong>${key.replace(/_/g, ' ')}:</strong> ${value}</li>`;
+      }
+      html += '</ul>';
+      ouraSleepDataDiv.innerHTML = html;
+    }
+
+    refreshOuraBtn.addEventListener('click', fetchOuraSleepData);
+    window.addEventListener('DOMContentLoaded', fetchOuraSleepData);
+
+    ouraAskBtn.addEventListener('click', async () => {
+      const question = ouraQuestionInput.value.trim();
+      if (!question) return;
+      ouraAskBtn.disabled = true;
+      ouraAnswerDiv.innerHTML = 'Thinking...';
+      const res = await fetch('http://localhost:8000/oura/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question })
-      })
-      .then(res => res.json())
-      .then(data => {
-        if (data.answer) {
-          answerDiv.innerHTML = `<strong>Answer:</strong><p>${data.answer}</p>`;
-        } else {
-          answerDiv.innerHTML = `<p style='color:red;'>No answer received.</p>`;
-        }
-      })
-      .catch(() => {
-        answerDiv.innerHTML = `<p style='color:red;'>Failed to get answer.</p>`;
-      })
-      .finally(() => {
-        askBtn.disabled = false;
-        askBtn.textContent = 'Ask';
       });
+      const data = await res.json();
+      ouraAnswerDiv.innerHTML = `<strong>Answer:</strong><br><p>${data.answer}</p>`;
+      ouraAskBtn.disabled = false;
     });
   </script>
 </body>

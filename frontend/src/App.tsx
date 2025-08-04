@@ -8,6 +8,8 @@ function App() {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [loading, setLoading] = useState(false);
+  const [qaMethod, setQaMethod] = useState<'ai' | 'keyword'>('ai');
+  const [answerMethod, setAnswerMethod] = useState<string>('');
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -42,10 +44,11 @@ function App() {
     const res = await fetch('http://localhost:8000/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, method: qaMethod }),
     });
     const data = await res.json();
     setAnswer(data.answer);
+    setAnswerMethod(data.method || '');
     setLoading(false);
   };
 
@@ -93,6 +96,28 @@ function App() {
       {summary && (
         <div style={{ marginTop: 32 }}>
           <h2>Ask a Question</h2>
+          <div style={{ marginBottom: 12 }}>
+            <label>
+              <input
+                type="radio"
+                name="qa-method"
+                value="ai"
+                checked={qaMethod === 'ai'}
+                onChange={() => setQaMethod('ai')}
+              />{' '}
+              AI-powered
+            </label>
+            <label style={{ marginLeft: 16 }}>
+              <input
+                type="radio"
+                name="qa-method"
+                value="keyword"
+                checked={qaMethod === 'keyword'}
+                onChange={() => setQaMethod('keyword')}
+              />{' '}
+              Keyword-based
+            </label>
+          </div>
           <input
             type="text"
             value={question}
@@ -105,7 +130,7 @@ function App() {
           </button>
           {answer && (
             <div style={{ marginTop: 16 }}>
-              <strong>Answer:</strong>
+              <strong>Answer ({answerMethod === 'keyword' ? 'Keyword-based' : 'AI-powered'}):</strong>
               <p>{answer}</p>
             </div>
           )}
